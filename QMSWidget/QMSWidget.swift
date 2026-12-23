@@ -107,8 +107,7 @@ struct BoardProvider: TimelineProvider {
             let snapshot = await BoardLoader.load()
             let entry = BoardEntry(date: Date(), snapshot: snapshot)
             // iOS enforces a minimum 5-minute interval between timeline reloads.
-            let policy: Timeline.ReloadPolicy = .after(Date().addingTimeInterval(5 * 60))
-            completion(Timeline(entries: [entry], policy: policy))
+            completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(5 * 60))))
         }
     }
 }
@@ -415,11 +414,12 @@ private struct SmallView: View {
 }
 
 private extension View {
+    @ViewBuilder
     func widgetBackground(_ backgroundView: some View) -> some View {
         if #available(iOSApplicationExtension 17.0, *) {
-            return containerBackground(for: .widget) { backgroundView }
+            containerBackground(for: .widget) { backgroundView }
         } else {
-            return background(backgroundView)
+            background(backgroundView)
         }
     }
 }

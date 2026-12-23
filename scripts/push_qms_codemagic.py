@@ -29,7 +29,7 @@ REPOS = [
 ]
 BRANCH = "main"
 EXCLUDE_DIRS = {".git", "__pycache__", ".workbuddy", "build", "Payload"}
-EXCLUDE_SUFFIXES = (".ipa", ".zip", ".log", ".DS_Store")
+EXCLUDE_SUFFIXES = (".ipa", ".zip", ".log", ".DS_Store", ".miora")
 
 
 _TOKEN = None
