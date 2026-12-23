@@ -460,6 +460,7 @@ private struct AccessoryRectangularView: View {
                 Text("--").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.sub)
             }
         }
+        .widgetBackground(Color.clear)
     }
 }
 
@@ -483,17 +484,21 @@ private struct AccessoryCircularView: View {
                 Text("--").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sub)
             }
         }
+        .widgetBackground(Color.clear)
     }
 }
 
 private struct AccessoryInlineView: View {
     let account: Account?
     var body: some View {
-        if let a = account {
-            Text("QMS \(Fmt.num(a.balance))  \(Fmt.num(a.totalUpl, signed: true))")
-        } else {
-            Text("QMS --")
+        Group {
+            if let a = account {
+                Text("QMS \(Fmt.num(a.balance))  \(Fmt.num(a.totalUpl, signed: true))")
+            } else {
+                Text("QMS --")
+            }
         }
+        .widgetBackground(Color.clear)
     }
 }
 
