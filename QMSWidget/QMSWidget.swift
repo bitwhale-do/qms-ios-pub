@@ -161,7 +161,15 @@ struct BoardWidgetEntryView: View {
             SmallView(account: account, updatedAt: entry.snapshot.updatedAt)
         case .systemMedium:
             MediumView(account: account, updatedAt: entry.snapshot.updatedAt)
-        default:
+        case .systemLarge:
+            LargeView(account: account, updatedAt: entry.snapshot.updatedAt)
+        case .accessoryRectangular:
+            AccessoryRectangularView(account: account, updatedAt: entry.snapshot.updatedAt)
+        case .accessoryCircular:
+            AccessoryCircularView(account: account)
+        case .accessoryInline:
+            AccessoryInlineView(account: account)
+        @unknown default:
             LargeView(account: account, updatedAt: entry.snapshot.updatedAt)
         }
     }
@@ -413,6 +421,82 @@ private struct SmallView: View {
     }
 }
 
+// MARK: - Lock Screen accessory views (iOS 16+)
+
+private struct AccessoryRectangularView: View {
+    let account: Account?
+    let updatedAt: Date
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Text("diandian")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Palette.sub)
+                Spacer(minLength: 0)
+                Text(Fmt.time(updatedAt))
+                    .font(.system(size: 9))
+                    .foregroundStyle(Palette.sub)
+            }
+            if let a = account {
+                HStack(spacing: 6) {
+                    Text(Fmt.num(a.balance))
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .minimumScaleFactor(0.75)
+                        .lineLimit(1)
+                    Text(Fmt.num(a.totalUpl, signed: true))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Palette.pnlColor(a.totalUpl))
+                        .minimumScaleFactor(0.75)
+                        .lineLimit(1)
+                }
+                let net = a.long.qty - a.short.qty
+                Text(a.positions.isEmpty ? "暂无持仓" :
+                     (net >= 0 ? "净多 \(Fmt.num(net)) 张" : "净空 \(Fmt.num(-net)) 张"))
+                    .font(.system(size: 10))
+                    .foregroundStyle(a.positions.isEmpty ? Palette.sub : Palette.pnlColor(net))
+                    .lineLimit(1)
+            } else {
+                Text("--").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.sub)
+            }
+        }
+    }
+}
+
+private struct AccessoryCircularView: View {
+    let account: Account?
+    var body: some View {
+        VStack(spacing: 1) {
+            Text("QMS")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(Palette.sub)
+            if let a = account {
+                Text(Fmt.num(a.totalUpl, signed: true))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.pnlColor(a.totalUpl))
+                    .minimumScaleFactor(0.55)
+                    .lineLimit(1)
+                Text("盈亏")
+                    .font(.system(size: 8))
+                    .foregroundStyle(Palette.sub)
+            } else {
+                Text("--").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.sub)
+            }
+        }
+    }
+}
+
+private struct AccessoryInlineView: View {
+    let account: Account?
+    var body: some View {
+        if let a = account {
+            Text("QMS \(Fmt.num(a.balance))  \(Fmt.num(a.totalUpl, signed: true))")
+        } else {
+            Text("QMS --")
+        }
+    }
+}
+
 private extension View {
     @ViewBuilder
     func widgetBackground(_ backgroundView: some View) -> some View {
@@ -435,6 +519,7 @@ struct QMSWidget: Widget {
         }
         .configurationDisplayName("QMS 账户看板")
         .description("diandian-okx-real 余额、浮亏、持仓方向、明细与持仓币价")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge,
+                            .accessoryRectangular, .accessoryCircular, .accessoryInline])
     }
 }
