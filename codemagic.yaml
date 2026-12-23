@@ -1,0 +1,41 @@
+workflows:
+  qms-ios-ipa:
+    name: QMS iOS IPA (unsigned)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      vars: {}
+    scripts:
+      - name: Check project
+        script: |
+          xcodebuild -project QMSBoard.xcodeproj -list
+      - name: Build unsigned app + widget extension
+        script: |
+          xcodebuild -project QMSBoard.xcodeproj \
+            -scheme QMSBoard \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+      - name: Verify outputs and force display name
+        script: |
+          APP="build/Build/Products/Release-iphoneos/QMSBoard.app"
+          test -d "$APP" || { echo "Missing $APP"; exit 1; }
+          test -d "$APP/PlugIns/QMSWidget.appex" || { echo "Missing widget extension"; exit 1; }
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName QMS" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleName QMS" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP/Info.plist"
+      - name: Pack unsigned IPA
+        script: |
+          APP="build/Build/Products/Release-iphoneos/QMSBoard.app"
+          rm -rf Payload qms-ios-release.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r -q qms-ios-release.ipa Payload
+          ls -lh qms-ios-release.ipa
+    artifacts:
+      - qms-ios-release.ipa
