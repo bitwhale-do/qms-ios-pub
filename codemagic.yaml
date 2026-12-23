@@ -12,14 +12,25 @@ workflows:
           xcodebuild -project QMSBoard.xcodeproj -list
       - name: Build unsigned app + widget extension
         script: |
+          mkdir -p build
+          set -o pipefail
           xcodebuild -project QMSBoard.xcodeproj \
             -scheme QMSBoard \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
+            STRIP_INSTALLED_PRODUCT=NO \
+            COPY_PHASE_STRIP=NO \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" > build/xcodebuild.log 2>&1 || {
+              echo "=== XCODEBUILD FAILED: error lines ==="
+              grep -nE "error:|fatal error|BUILD FAILED|Failed to" build/xcodebuild.log | tail -40 || true
+              echo "=== LAST 60 LINES ==="
+              tail -60 build/xcodebuild.log
+              exit 1
+            }
+          grep -E "BUILD SUCCEEDED" build/xcodebuild.log | tail -3
       - name: Verify outputs and force display name
         script: |
           APP="build/Build/Products/Release-iphoneos/QMSBoard.app"
