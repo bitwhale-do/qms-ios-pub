@@ -140,6 +140,10 @@ private enum Fmt {
     static func positionsNotional(_ positions: [Position]) -> Double {
         return positions.reduce(0.0) { $0 + $1.qty * $1.mark }
     }
+    // 100x leverage: margin = qty * entry / 100, 10% of margin / qty = entry * 0.001
+    static func breakeven(_ entry: Double, isLong: Bool) -> Double {
+        return isLong ? entry * 1.001 : entry * 0.999
+    }
 }
 
 private enum Palette {
@@ -298,11 +302,12 @@ private struct PositionRows: View {
                     .padding(.vertical, 12)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: 9))
             } else {
-                Grid(horizontalSpacing: 4, verticalSpacing: 0) {
-                    GridRow {
-                        Text("方向/数量").gridColumnAlignment(.leading)
-                        Text("开仓").gridColumnAlignment(.trailing)
-                        Text("浮亏(100x%)").gridColumnAlignment(.trailing)
+                VStack(spacing: 0) {
+                    HStack(spacing: 4) {
+                        Text("方向/数量").frame(maxWidth: .infinity, alignment: .leading)
+                        Text("开仓").frame(maxWidth: .infinity, alignment: .trailing)
+                        Text("保本").frame(maxWidth: .infinity, alignment: .trailing)
+                        Text("浮亏(100x%)").frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     .font(.system(size: 9))
                     .foregroundStyle(Palette.sub)
@@ -311,14 +316,22 @@ private struct PositionRows: View {
                         let isLong = p.side.uppercased() == "L"
                         let notional = p.qty * p.mark
                         let pct = Fmt.pctText(Fmt.roe100x(p.upl, notional: notional))
-                        GridRow {
+                        let be = Fmt.breakeven(p.entry, isLong: isLong)
+                        HStack(spacing: 4) {
                             Text("\(isLong ? "多" : "空") \(Fmt.num(p.qty))")
                                 .foregroundStyle(isLong ? Palette.up : Palette.down)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 .lineLimit(1)
                             Text(Fmt.num(p.entry))
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .lineLimit(1)
+                            Text(Fmt.num(be))
+                                .foregroundStyle(Palette.sub)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
                                 .lineLimit(1)
                             Text("\(Fmt.num(p.upl, signed: true))\(pct)")
                                 .foregroundStyle(Palette.pnlColor(p.upl))
+                                .frame(maxWidth: .infinity, alignment: .trailing)
                                 .minimumScaleFactor(0.75)
                                 .lineLimit(1)
                         }
@@ -330,8 +343,10 @@ private struct PositionRows: View {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity)
             }
         }
+        .frame(maxWidth: .infinity)
     }
 }
 
