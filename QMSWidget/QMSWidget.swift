@@ -128,6 +128,18 @@ private enum Fmt {
     static func shortSymbol(_ s: String) -> String {
         return s.replacingOccurrences(of: "-USDT-SWAP", with: "", options: .caseInsensitive)
     }
+    // ROE at fixed 100x leverage: upl / (notional / 100) * 100%
+    static func roe100x(_ upl: Double, notional: Double) -> Double? {
+        guard notional > 0 else { return nil }
+        return upl / (notional / 100.0) * 100.0
+    }
+    static func pctText(_ pct: Double?) -> String {
+        guard let p = pct else { return "" }
+        return " (\(num(p, signed: true))%)"
+    }
+    static func positionsNotional(_ positions: [Position]) -> Double {
+        return positions.reduce(0.0) { $0 + $1.qty * $1.mark }
+    }
 }
 
 private enum Palette {
@@ -201,15 +213,16 @@ private struct MetricBox: View {
     let title: String
     let value: String
     let color: Color
+    var fontSize: CGFloat = 18
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
                 .font(.system(size: 10))
                 .foregroundStyle(Palette.sub)
             Text(value)
-                .font(.system(size: 18, weight: .semibold))
+                .font(.system(size: fontSize, weight: .semibold))
                 .foregroundStyle(color)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.65)
                 .lineLimit(1)
         }
         .padding(.horizontal, 10)
@@ -273,7 +286,7 @@ private struct PositionRows: View {
     let maxRows: Int
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("持仓明细")
+            Text("持仓明细 · 100x杠杆")
                 .font(.system(size: 10))
                 .foregroundStyle(Palette.sub)
                 .padding(.bottom, 4)
@@ -289,21 +302,25 @@ private struct PositionRows: View {
                     GridRow {
                         Text("方向/数量").gridColumnAlignment(.leading)
                         Text("开仓").gridColumnAlignment(.trailing)
-                        Text("标记").gridColumnAlignment(.trailing)
-                        Text("浮亏").gridColumnAlignment(.trailing)
+                        Text("浮亏(100x%)").gridColumnAlignment(.trailing)
                     }
                     .font(.system(size: 9))
                     .foregroundStyle(Palette.sub)
                     .padding(.bottom, 3)
-                    ForEach(positions.prefix(maxRows), id: \.symbol) { p in
+                    ForEach(Array(positions.prefix(maxRows).enumerated()), id: \.offset) { _, p in
                         let isLong = p.side.uppercased() == "L"
+                        let notional = p.qty * p.mark
+                        let pct = Fmt.pctText(Fmt.roe100x(p.upl, notional: notional))
                         GridRow {
                             Text("\(isLong ? "多" : "空") \(Fmt.num(p.qty))")
                                 .foregroundStyle(isLong ? Palette.up : Palette.down)
+                                .lineLimit(1)
                             Text(Fmt.num(p.entry))
-                            Text(Fmt.num(p.mark))
-                            Text(Fmt.num(p.upl, signed: true))
+                                .lineLimit(1)
+                            Text("\(Fmt.num(p.upl, signed: true))\(pct)")
                                 .foregroundStyle(Palette.pnlColor(p.upl))
+                                .minimumScaleFactor(0.75)
+                                .lineLimit(1)
                         }
                         .font(.system(size: 9.5))
                         .foregroundStyle(Palette.text)
@@ -350,12 +367,16 @@ private struct LargeView: View {
     let account: Account?
     let updatedAt: Date
     var body: some View {
+        let totalNotional = Fmt.positionsNotional(account?.positions ?? [])
+        let totalPct = account.map { Fmt.pctText(Fmt.roe100x($0.totalUpl, notional: totalNotional)) } ?? ""
         VStack(alignment: .leading, spacing: 9) {
-            Header(label: BoardLoader.targetLabel, time: Fmt.time(updatedAt))
+            Header(label: "QMS快速看板", time: Fmt.time(updatedAt))
             HStack(spacing: 8) {
                 MetricBox(title: "余额", value: account.map { Fmt.num($0.balance) } ?? "--", color: Palette.text)
-                MetricBox(title: "浮动盈亏", value: account.map { Fmt.num($0.totalUpl, signed: true) } ?? "--",
-                          color: Palette.pnlColor(account?.totalUpl ?? 0))
+                MetricBox(title: "浮动盈亏",
+                          value: (account.map { Fmt.num($0.totalUpl, signed: true) } ?? "--") + totalPct,
+                          color: Palette.pnlColor(account?.totalUpl ?? 0),
+                          fontSize: 15)
             }
             DirectionBox(account: account)
             PositionRows(positions: account?.positions ?? [], maxRows: 3)
@@ -523,7 +544,7 @@ struct QMSWidget: Widget {
             BoardWidgetEntryView(entry: entry)
         }
         .configurationDisplayName("QMS 账户看板")
-        .description("diandian-okx-real 余额、浮亏、持仓方向、明细与持仓币价")
+        .description("QMS快速看板：余额、浮亏、持仓方向、明细(100x杠杆百分比)与持仓币价")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge,
                             .accessoryRectangular, .accessoryCircular, .accessoryInline])
     }
